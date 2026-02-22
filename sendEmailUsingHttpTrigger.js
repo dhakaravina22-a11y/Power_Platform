@@ -16,27 +16,49 @@ function sendEmailUsingHttpTrigger(PrimaryControl) {
     let recordId = formContext.data.entity.getId();
     recordId = recordId.replace("{", "").replace("}", "");
 
-    let flowUrl = "https://92dd86952854e8769ac86f7a832fd6.d7.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/ef762fae42514fac85f82d423a6d87e2/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=IHrZaTtDvdjL4X03EiaUdjyt-5uPR0h63mj-XBxehvM";
-    let data = {
-        recordId: recordId,
-        reason: reason
-    };
-    //fetch() is used to make an HTTP request.
-    fetch(flowUrl, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(data)
-    })
-    .then(response => {
-        if (response.ok) {
-            alert("email sent.");
-        } else {
-            alert("Error sending email.");
-        }
-    })
-    .catch(error => {
-        alert("Error: " + error.message);
-    });
+let flowUrl = "";
+
+// Get Flow URL from Environment Variable
+Xrm.WebApi.retrieveMultipleRecords(
+    "environmentvariablevalue",
+    "?$select=value&$expand=EnvironmentVariableDefinitionId&$filter=EnvironmentVariableDefinitionId/schemaname eq 'ravi_SendEmailFlowUrl'"
+).then(function (result) {
+
+    if (result.entities.length > 0 && result.entities[0].value) {
+        flowUrl = result.entities[0].value;
+
+        let data = {
+            recordId: recordId,
+            reason: reason
+        };
+
+        fetch(flowUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (response.ok) {
+                Xrm.Navigation.openAlertDialog(
+                { text: "Email sent successfully." },
+                { height: 120, width: 260 }
+        );
+            } else {
+                Xrm.Navigation.openAlertDialog(
+                { text: "Error sending email." },
+                { height: 120, width: 260 }
+                );
+            }
+        })
+        .catch(error => {
+            alert("Error: " + error.message);
+        });
+
+    } else {
+        alert("Flow URL not configured.");
+    }
+
+});
 }
