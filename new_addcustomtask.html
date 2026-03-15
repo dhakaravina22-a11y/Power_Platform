@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Create Custom Task</title>
+
+<style>
+
+
+body{
+    font-family: Segoe UI, sans-serif;
+    background:white;
+    margin:0;
+    padding:20px;
+}
+
+.container{
+    width:380px;
+    background:white;
+    padding:25px;
+    border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.2);
+    position:relative;
+    margin:20px auto;
+}
+
+h2{
+    margin-top:0;
+}
+
+.close-btn{
+    position:absolute;
+    right:15px;
+    top:10px;
+    font-size:20px;
+    cursor:pointer;
+}
+
+.close-btn:hover{
+    color:red;
+}
+
+label{
+    display:block;
+    margin-top:15px;
+    font-weight:600;
+}
+
+input,select{
+    width:100%;
+    padding:8px;
+    margin-top:5px;
+    border-radius:5px;
+    border:1px solid #ccc;
+}
+
+button{
+    margin-top:20px;
+    padding:10px;
+    width:100%;
+    background:#0078d4;
+    color:white;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#005fa3;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Create Custom Task</h2>
+
+<label>Subject</label>
+<input type="text" id="subject">
+
+
+<label>Priority</label>
+<select id="priority">
+<option value="0">Low</option>
+<option value="1" selected>Normal</option>
+<option value="2">High</option>
+</select>
+
+
+<label>Regarding</label>
+<input type="text" id="regardingName" readonly>
+
+
+<label>Activity Status</label>
+<select id="status">
+<option value="0">Open</option>
+<option value="1">Completed</option>
+</select>
+
+
+<button onclick="createTask()">Create Task</button>
+
+</div>
+
+<script>
+
+var regardingId=null;
+var regardingName=null;
+var entityLogicalName=null;
+
+window.onload = function () {
+
+var params = new URLSearchParams(window.location.search);
+
+var data = params.get("data");
+
+if(data){
+
+var innerParams = new URLSearchParams(data);
+
+regardingId = innerParams.get("id");
+regardingName = innerParams.get("name");
+entityLogicalName = innerParams.get("entity");
+
+}
+
+if(regardingName){
+document.getElementById("regardingName").value = regardingName;
+}
+
+}
+
+function closeForm(){
+parent.Xrm.Navigation.close();
+}
+
+
+function createTask(){
+
+    var subject = document.getElementById("subject").value;
+    var priority = document.getElementById("priority").value;
+    var status = document.getElementById("status").value;
+
+    if(!subject){
+        alert("Please enter subject");
+        return;
+    }
+
+    if (regardingId && entityLogicalName) {
+
+        parent.Xrm.Utility.getEntityMetadata(entityLogicalName).then(function(metadata){
+
+            var entitySetName = metadata.EntitySetName;
+
+            var data = {
+                "subject": subject,
+                "prioritycode": parseInt(priority)
+            };
+
+           
+            // regardingobjectid is a polymorphic lookup. 
+            // The syntax requires: regardingobjectid_<tablelogicalname>@odata.bind
+            data["regardingobjectid_" + entityLogicalName + "@odata.bind"] = 
+                "/" + entitySetName + "(" + regardingId.replace(/[{}]/g,"") + ")";
+
+            parent.Xrm.WebApi.createRecord("task", data).then(
+                function success(result){
+                    if(status == 1){
+                        var updateData = {
+                            "statecode": 1,
+                            "statuscode": 5 
+                        };
+                        
+                        parent.Xrm.WebApi.updateRecord("task", result.id, updateData);
+                    }
+
+                    alert("Task Created Successfully");
+                    parent.location.reload();
+                },
+                function(error){
+                    alert(error.message);
+                }
+            );
+        });
+    }
+    else {
+       
+        var data = {
+            "subject": subject,
+            "prioritycode": parseInt(priority)
+        };
+
+        //parent.Xrm.WebApi.createRecord("task", data).then(
+        //    function(){
+        //        alert("Task Created Successfully");
+        //        parent.location.reload();
+        //    },
+        //    function(error){
+        //        alert(error.message);
+        //    }
+        //);
+    }
+}
+
+
+</script>
+
+</body>
+</html>
